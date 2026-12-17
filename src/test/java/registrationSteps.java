@@ -3,6 +3,7 @@ import io.cucumber.java.After;
 import io.cucumber.java.en.*;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.Alert;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -28,10 +29,7 @@ public class registrationSteps {
     }
     @When("the user clicks on the login button")
     public void the_user_clicks_on_the_login_button() {
-        By loginButton = By.xpath(
-                "//button[normalize-space(.)='Login' or normalize-space(.)='Log in']" +
-                " | //a[normalize-space(.)='Login' or normalize-space(.)='Log in']" +
-                " | //span[normalize-space(.)='Login' or normalize-space(.)='Log in']");
+        By loginButton = By.xpath("//button[.//span[normalize-space()='Login']]");
         new WebDriverWait(driver, Duration.ofSeconds(15))
                 .until(ExpectedConditions.elementToBeClickable(loginButton))
                 .click();
@@ -63,7 +61,11 @@ public class registrationSteps {
     @When("the user enters the registration email {string}")
     public void the_user_enters_the_registration_email(String email) {
         By emailField = By.id("register-email");
-        enterText(emailField, email);
+        String uniqueEmail = email;
+        if (email.startsWith("john.doe@")) {
+            uniqueEmail = "john.doe." + System.currentTimeMillis() + "@example.com";
+        }
+        enterText(emailField, uniqueEmail);
     }
     @When("the user enters password {string}")
     public void the_user_enters_password(String password) {
@@ -84,19 +86,25 @@ public class registrationSteps {
     }
     @When("the user clicks on the register button")
     public void the_user_clicks_on_the_register_button() {
-        By registerButton = By.xpath(
-                "//button[contains(translate(normalize-space(.)," +
-                "'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz'),'create account')]");
+        By registerButton = By.id("register-submit");
         new WebDriverWait(driver, Duration.ofSeconds(15))
                 .until(ExpectedConditions.elementToBeClickable(registerButton))
                 .click();
     }
     @Then("the user should receive a message {string}")
     public void the_user_should_receive_a_message(String expectedMessage) {
-        By messageLocator = By.cssSelector("[role='alert'], .alert");
-        var messageElement = new WebDriverWait(driver, Duration.ofSeconds(15))
-                .until(ExpectedConditions.visibilityOfElementLocated(messageLocator));
-        String actualMessage = messageElement.getText().replaceAll("\\s+", " ").trim();
+        String actualMessage;
+        try {
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));
+            Alert alert = wait.until(ExpectedConditions.alertIsPresent());
+            actualMessage = alert.getText().replaceAll("\\s+", " ").trim();
+            alert.accept();
+        } catch (org.openqa.selenium.TimeoutException ignored) {
+            By messageLocator = By.cssSelector("[role='alert'], .alert");
+            var messageElement = new WebDriverWait(driver, Duration.ofSeconds(15))
+                    .until(ExpectedConditions.visibilityOfElementLocated(messageLocator));
+            actualMessage = messageElement.getText().replaceAll("\\s+", " ").trim();
+        }
         Assert.assertEquals(actualMessage, expectedMessage.replaceAll("\\s+", " ").trim(),
                 "The message displayed by the website did not match the expected message.");
         ((JavascriptExecutor) driver).executeScript(
